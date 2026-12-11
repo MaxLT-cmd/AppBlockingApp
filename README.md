@@ -1,2 +1,86 @@
 # AppBlockingApp
-An app to run and install on your phone and get time back
+
+An app to run and install on your phone and get time back.
+
+Focus Blocker is a personal Android app that blocks distracting apps and websites, shows your screen time, and starts or ends focus sessions when you tap an NFC tag. It replaces StayFree with something that keeps everything on your phone.
+
+**Privacy promise:** the app has no internet permission. Android itself blocks every network connection it might try to make, so your data cannot leave the phone. Every build on GitHub checks this automatically and fails if the permission ever appears.
+
+## Status
+
+| Stage | What it does | Status |
+| --- | --- | --- |
+| 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built, being tested |
+| 2. Blocking | Pick apps to block during a focus session or after a daily limit | Not started |
+| 3. NFC focus sessions | Tap the tag to start a session; only another tap ends it early | Not started |
+| 4. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
+| 5. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
+| 6. Website blocking | Blocks chosen sites in Chrome | Not started |
+
+Later ideas: schedules (e.g. weekdays 9 to 5), several NFC tags for different modes, uninstall protection, a home screen widget, exporting your data to a file.
+
+The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6phn5grNGuJ).
+
+## How it works
+
+| Feature | Android capability |
+| --- | --- |
+| Screen time | `UsageStatsManager` ("Usage access") |
+| Spotting a blocked app or website | `AccessibilityService` |
+| Block screen | Full-screen activity / "Display over other apps" |
+| Staying alive in the background | Foreground service with a small notification |
+| NFC tag tap | NFC intent filter reading a `focus://` link on the tag |
+| Storage | SQLite database in the app's private storage, excluded from backups |
+
+Built with Kotlin and Jetpack Compose. Target phone: Pixel 10. Look: "A2" (light teal Material 3, red for bad time, green for good time), from the [design mockups](https://claude.ai/artifact/JGgesTtUNx6neqV2SdoDAC).
+
+## Install on your phone (Windows)
+
+You only do steps 1 to 3 once.
+
+1. **Install Android Studio.** Download it from [developer.android.com/studio](https://developer.android.com/studio) and run the installer with the default options. It needs about 10 GB of disk space. On first launch, let the setup wizard download the Android SDK.
+2. **Get the code.** In Android Studio choose **File > New > Project from Version Control**, sign in to GitHub, and pick `MaxLT-cmd/AppBlockingApp`. Wait for the bar at the bottom ("Gradle sync") to finish. The first sync can take 10 minutes.
+3. **Prepare the phone.**
+    1. On the Pixel open **Settings > About phone** and tap **Build number** 7 times until it says you are a developer.
+    2. Go to **Settings > System > Developer options** and switch on **USB debugging**.
+    3. Plug the phone into the computer with a USB cable. On the phone, tap **Allow** when asked to allow USB debugging from this computer.
+4. **Install the app.** In Android Studio's toolbar, pick your Pixel in the device menu and press the green **Run** button (▶). The app opens on the phone.
+5. **Grant Usage access.** The app shows a button that opens the setting. Find **Focus Blocker** and switch on **Permit usage access**, then go back.
+
+To update the app later, pull the latest code (**Git > Pull**) and press **Run** again. Your saved data is kept, as long as you update rather than uninstall.
+
+Notes:
+- If Windows doesn't see the phone, install the [Google USB Driver](https://developer.android.com/studio/run/win-usb) from Android Studio's SDK Manager.
+- Google Play Protect may warn about an unknown app the first time. Tap **Install anyway**.
+- From stage 2, Android greys out Accessibility for apps it didn't install from a store. Fix: **Settings > Apps > Focus Blocker > ⋮ menu > Allow restricted settings**.
+
+### Alternative: install the APK that GitHub builds
+
+Every push builds a test APK on GitHub (the **Actions** tab, then the latest run, then **focus-blocker-debug-apk** under Artifacts). Android Studio is still the recommended route, because an APK built on GitHub is signed with a different key, and switching between the two means uninstalling first, which wipes the app's data.
+
+## Project layout
+
+```
+app/src/main/AndroidManifest.xml         permissions (no INTERNET, on purpose)
+app/src/main/java/app/focusblocker/
+    MainActivity.kt                      app entry point
+    data/UsageReader.kt                  reads screen time from Android
+    data/UsageStore.kt                   saves daily totals on the phone
+    data/UsageRepository.kt              combines the two
+    ui/                                  screens, chart and theme
+.github/workflows/build.yml              builds the app and checks it stays offline
+```
+
+## Open questions
+
+These shape stages 2 to 6. Answers can go straight into this list.
+
+- [ ] **Focus session length:** should a session run until you tap the tag again, or have a set length (e.g. 1 hour) that the tag can also end early?
+- [ ] **Allowed apps during focus:** block a list of apps (e.g. Instagram, YouTube), or block everything except an allow-list (e.g. Phone, Messages, Maps, Music)?
+- [ ] **Daily limits:** do you want per-app daily time limits outside focus sessions, like StayFree's usage limits? If so, which apps and how long?
+- [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
+- [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
+- [ ] **Emergency unlock:** allow it any number of times, or only once a day?
+- [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
+- [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one?
+- [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?

@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.FocusBlocker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F4FBF8</item>
+    </style>
+</resources>

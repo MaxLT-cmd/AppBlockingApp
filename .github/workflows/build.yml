@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Check the app has no internet permission
+        run: |
+          manifests=$(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*debug*')
+          echo "Checking: $manifests"
+          test -n "$manifests"
+          # Join lines so a <uses-permission> split over several lines is still caught.
+          if cat $manifests | tr '\n' ' ' | grep -Eq '<uses-permission[^>]*android\.permission\.INTERNET"'; then
+            echo "::error::INTERNET permission found in the merged manifest. This app must stay offline."
+            exit 1
+          fi
+          echo "OK: no INTERNET permission."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-blocker-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
