@@ -11,8 +11,8 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | Stage | What it does | Status |
 | --- | --- | --- |
 | 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built, being tested |
-| 2. Blocking | Pick apps to block during a focus session or after a daily limit | Not started |
-| 3. NFC focus sessions | Tap the tag to start a session; only another tap ends it early | Not started |
+| 2. Blocking | During a focus session, Bad and N/A apps are blocked; Good apps stay open. Every app starts as Good, so background apps are never blocked by mistake | Not started |
+| 3. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
 | 4. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
 | 5. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
 | 6. Website blocking | Blocks chosen sites in Chrome | Not started |
@@ -75,12 +75,17 @@ app/src/main/java/app/focusblocker/
 
 These shape stages 2 to 6. Answers can go straight into this list.
 
-- [ ] **Focus session length:** should a session run until you tap the tag again, or have a set length (e.g. 1 hour) that the tag can also end early?
-- [ ] **Allowed apps during focus:** block a list of apps (e.g. Instagram, YouTube), or block everything except an allow-list (e.g. Phone, Messages, Maps, Music)?
+Decided (2026-12-11):
+- **Focus session length:** time-based, "block until" a chosen time. The tag starts a session and can end it early.
+- **What gets blocked:** Bad and N/A apps during focus. Every app starts as Good, so nothing is blocked by mistake.
+- **NFC tags:** Summerbrite NTAG215 round stickers (504 bytes, rewritable), already bought.
+
+Still open:
+
 - [ ] **Daily limits:** do you want per-app daily time limits outside focus sessions, like StayFree's usage limits? If so, which apps and how long?
 - [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
 - [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
 - [ ] **Emergency unlock:** allow it any number of times, or only once a day?
 - [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
-- [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one?
+- [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one? (Max has a 30-pack of NTAG215 stickers.)
 - [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?

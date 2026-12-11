@@ -7,16 +7,19 @@ import android.content.pm.PackageManager
 /** How an app's time is judged. N/A is neither good nor bad. */
 enum class Label(val display: String) { Good("Good"), NA("N/A"), Bad("Bad") }
 
-/** App categories as Android reports them, with the defaults the user starts from. */
+/**
+ * App categories as Android reports them. Everything starts as Good, so nothing (including
+ * important background apps) is ever blocked by mistake; the user marks what is Bad or N/A.
+ */
 enum class Category(val id: Int, val display: String, val default: Label) {
-    Social(ApplicationInfo.CATEGORY_SOCIAL, "Social media", Label.Bad),
-    Video(ApplicationInfo.CATEGORY_VIDEO, "Video", Label.Bad),
+    Social(ApplicationInfo.CATEGORY_SOCIAL, "Social media", Label.Good),
+    Video(ApplicationInfo.CATEGORY_VIDEO, "Video", Label.Good),
     News(ApplicationInfo.CATEGORY_NEWS, "News & books", Label.Good),
-    Game(ApplicationInfo.CATEGORY_GAME, "Games", Label.NA),
-    Audio(ApplicationInfo.CATEGORY_AUDIO, "Music & audio", Label.NA),
-    Image(ApplicationInfo.CATEGORY_IMAGE, "Photos", Label.NA),
-    Maps(ApplicationInfo.CATEGORY_MAPS, "Maps", Label.NA),
-    Productivity(ApplicationInfo.CATEGORY_PRODUCTIVITY, "Productivity", Label.NA);
+    Game(ApplicationInfo.CATEGORY_GAME, "Games", Label.Good),
+    Audio(ApplicationInfo.CATEGORY_AUDIO, "Music & audio", Label.Good),
+    Image(ApplicationInfo.CATEGORY_IMAGE, "Photos", Label.Good),
+    Maps(ApplicationInfo.CATEGORY_MAPS, "Maps", Label.Good),
+    Productivity(ApplicationInfo.CATEGORY_PRODUCTIVITY, "Productivity", Label.Good);
 
     companion object {
         fun of(id: Int): Category? = entries.firstOrNull { it.id == id }
@@ -89,6 +92,6 @@ class LabelResolver(
     private val cache = HashMap<String, Label>()
 
     fun labelOf(pkg: String): Label = cache.getOrPut(pkg) {
-        appLabels[pkg] ?: categoryOf(pkg)?.let { categoryLabels[it] } ?: Label.NA
+        appLabels[pkg] ?: categoryOf(pkg)?.let { categoryLabels[it] } ?: Label.Good
     }
 }
