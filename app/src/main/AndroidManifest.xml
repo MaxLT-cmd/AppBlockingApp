@@ -3,9 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        PRIVACY: this app deliberately does NOT request android.permission.INTERNET.
+        PRIVACY: this app deliberately does NOT request the internet permission.
         Without it, Android blocks every network connection, so no data can leave the phone.
-        Do not add INTERNET (or any library that needs it) to this file.
+        Do not add it (or any library that needs it). CI fails the build if it appears.
     -->
 
     <!-- Read screen time. Granted by the user in Settings > Usage access. -->

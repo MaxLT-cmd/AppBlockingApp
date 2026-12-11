@@ -28,7 +28,8 @@ jobs:
           manifests=$(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*debug*')
           echo "Checking: $manifests"
           test -n "$manifests"
-          if grep -l 'android.permission.INTERNET' $manifests; then
+          # Join lines so a <uses-permission> split over several lines is still caught.
+          if cat $manifests | tr '\n' ' ' | grep -Eq '<uses-permission[^>]*android\.permission\.INTERNET"'; then
             echo "::error::INTERNET permission found in the merged manifest. This app must stay offline."
             exit 1
           fi
