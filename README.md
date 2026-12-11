@@ -10,7 +10,7 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 
 | Stage | What it does | Status |
 | --- | --- | --- |
-| 1. Usage graphs | Today's screen time per app, a 7-day bar chart, daily totals saved on the phone | Built, being tested |
+| 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built, being tested |
 | 2. Blocking | Pick apps to block during a focus session or after a daily limit | Not started |
 | 3. NFC focus sessions | Tap the tag to start a session; only another tap ends it early | Not started |
 | 4. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
@@ -32,7 +32,7 @@ The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6ph
 | NFC tag tap | NFC intent filter reading a `focus://` link on the tag |
 | Storage | SQLite database in the app's private storage, excluded from backups |
 
-Built with Kotlin and Jetpack Compose. Target phone: Pixel 10.
+Built with Kotlin and Jetpack Compose. Target phone: Pixel 10. Look: "A2" (light teal Material 3, red for bad time, green for good time), from the [design mockups](https://claude.ai/artifact/JGgesTtUNx6neqV2SdoDAC).
 
 ## Install on your phone (Windows)
 
