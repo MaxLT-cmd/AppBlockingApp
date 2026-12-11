@@ -79,7 +79,7 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
         item { Text("Good or bad?", fontSize = 24.sp) }
         item {
             Text(
-                "Bad apps count against your daily limit and show in red. Good apps show in green.",
+                "Every app starts as Good. Mark the ones that waste your time as Bad: they count against your daily limit and show in red. Bad and N/A apps are blocked during focus sessions.",
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = A2.OnSurfaceVariant,
@@ -119,7 +119,7 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
             ) {
                 Text(cat.display, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 LabelPicker(
-                    selected = categoryLabels[cat] ?: Label.NA,
+                    selected = categoryLabels[cat] ?: Label.Good,
                     onPick = { l ->
                         labels.setCategoryLabel(cat, l)
                         categoryLabels = labels.categoryLabels()
@@ -135,7 +135,7 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
         } else {
             items(list, key = { it.pkg }) { app ->
                 val own = appLabels[app.pkg]
-                val fromCategory = app.category?.let { categoryLabels[it] } ?: Label.NA
+                val fromCategory = app.category?.let { categoryLabels[it] } ?: Label.Good
                 AppLabelRow(
                     app = app,
                     own = own,
