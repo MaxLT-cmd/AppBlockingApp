@@ -14,7 +14,7 @@ data class DayUsage(
 /** Combines live usage from Android with the saved history. */
 class UsageRepository(context: Context) {
     val reader = UsageReader(context.applicationContext)
-    private val store = UsageStore(context.applicationContext)
+    private val store = UsageStore.get(context)
 
     /** Refreshes the last [days] days from Android, saves them, and returns them oldest first. */
     fun lastDays(days: Int = 7, today: LocalDate = LocalDate.now()): List<DayUsage> {

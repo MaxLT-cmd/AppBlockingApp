@@ -9,8 +9,18 @@ import java.time.LocalDate
  * Saves daily screen time in a small database inside the app's private storage.
  * Android only keeps detailed usage history for about a week, so this lets graphs go further back.
  */
-class UsageStore(context: Context) :
-    SQLiteOpenHelper(context, "usage.db", null, 1) {
+class UsageStore private constructor(context: Context) :
+    SQLiteOpenHelper(context, "usage.db", null, 2) {
+
+    companion object {
+        @Volatile private var instance: UsageStore? = null
+
+        /** One shared database connection for the whole app. */
+        fun get(context: Context): UsageStore =
+            instance ?: synchronized(this) {
+                instance ?: UsageStore(context.applicationContext).also { instance = it }
+            }
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -23,9 +33,17 @@ class UsageStore(context: Context) :
             )
             """.trimIndent()
         )
+        createLabelTables(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createLabelTables(db)
+    }
+
+    private fun createLabelTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS app_label (pkg TEXT PRIMARY KEY, label TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS category_label (category INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+    }
 
     /**
      * Saves one day's totals. Keeps the larger of the old and new value per app, so a day is
