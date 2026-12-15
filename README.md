@@ -14,7 +14,7 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. A session can't be stopped early: it runs to its end time. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
 | 3. NFC focus sessions | Pair stickers in the Focus tab. Tapping a paired tag outside focus offers to start a session (block until a time, defaulting to the length of your last session, or 2 hours the first time). Tapping one during focus offers "End focus now", which is the only way to end early. Tags can't be paired or removed during focus | Built, being tested |
 | 4. Strict mode | During a focus session, and once today's bad-app limit is used up (until midnight), the Good/bad tab only lets you make things stricter: you can mark apps Bad or N/A and lower the limit, but not mark them Good or raise the limit. A running session can be made longer but not shorter. Switching Accessibility off is deliberately left possible. No emergency unlock: the session ends at its end time or with a tag | Built, being tested |
-| 5. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
+| 5. Setup checklist | A Setup tab that checks Usage access, Accessibility (the blocker), battery (unrestricted, so Android doesn't pause the app), NFC, and that at least one tag is paired. Anything off turns red with a button to fix it, the tab shows a red count, and the Usage tab shows a warning strip | Built, being tested |
 | 6. Website blocking | Blocks chosen sites in Chrome | Not started |
 
 Later ideas: schedules (e.g. weekdays 9 to 5), several NFC tags for different modes, uninstall protection, a home screen widget, exporting your data to a file.
@@ -67,6 +67,15 @@ Every push builds a test APK on GitHub (the **Actions** tab, then the latest run
 5. **Ending:** tap a paired tag and choose **End focus now** (or wait for the end time). The Good/bad tab unlocks within about 15 seconds.
 6. **Limit lock:** set the limit to 15 min and use a Bad app until it's blocked. Open **Good/bad**: it says "Strict mode until midnight" and the same rules apply. Next day it unlocks.
 
+## Testing the setup checklist
+
+1. Open the app. A fourth tab, **Setup**, is at the bottom right. If anything is off, it has a red number and the **Usage** tab shows a red "settings need fixing" strip at the top. Tap **Fix** on the strip: it opens Setup.
+2. **Accessibility:** switch Focus Blocker off in **Settings > Accessibility**, come back. The Accessibility line turns red. Tap **Open Accessibility**, switch it back on, come back: it turns green within a moment.
+3. **Battery:** if the Battery line is red, tap **Allow background use** and choose **Allow**. It turns green. (To test again: **Settings > Apps > Focus Blocker > App battery usage**, pick **Optimised**.)
+4. **NFC:** pull down the quick settings and switch NFC off while the Setup tab is open. The NFC line turns red within about 2 seconds. **Turn on NFC** opens the NFC setting.
+5. **Paired tag:** with no tags paired, **Pair a tag** jumps to the Focus tab, where tags are paired.
+6. When everything is green, the red number and the warning strip disappear.
+
 ## Project layout
 
 ```
@@ -83,6 +92,7 @@ app/src/main/java/app/focusblocker/
     block/BlockerService.kt              Accessibility service that spots blocked apps
     block/BlockedActivity.kt             the red "blocked" screen
     work/UsageSaveWorker.kt              saves screen-time history in the background
+    setup/SetupChecks.kt                 the setup checklist's checks, and the settings that fix them
     ui/                                  screens, chart and theme
 .github/workflows/build.yml              builds the app and checks it stays offline
 ```

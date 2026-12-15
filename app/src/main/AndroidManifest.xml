@@ -22,6 +22,12 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
+    <!--
+        Lets the Setup tab show Android's "Let app always run in background?" dialog, so battery
+        saving doesn't pause the app. The user still has to tap Allow. Works fully offline.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".FocusBlockerApp"
         android:allowBackup="false"
