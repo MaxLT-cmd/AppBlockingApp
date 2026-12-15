@@ -54,9 +54,52 @@ Notes:
 - Google Play Protect may warn about an unknown app the first time. Tap **Install anyway**.
 - Blocking needs Accessibility switched on: the Focus tab has a button that opens the setting. If Focus Blocker is greyed out there, Android is treating it as an app from outside a store. Fix: **Settings > Apps > Focus Blocker > ⋮ menu > Allow restricted settings**, then try again.
 
-### Alternative: install the APK that GitHub builds
+## Install from GitHub (no computer needed for updates)
 
-Every push builds a test APK on GitHub (the **Actions** tab, then the latest run, then **focus-blocker-debug-apk** under Artifacts). Android Studio is still the recommended route, because an APK built on GitHub is signed with a different key, and switching between the two means uninstalling first, which wipes the app's data.
+Every merge to `main` builds a signed APK and publishes it as a **GitHub Release**. You download it on the phone and tap it to install. Updates install over the top and keep your data.
+
+### One-time: make the signing key (on the Windows PC)
+
+Android only lets an update install over the top if it is signed with the same key every time. This key lives only on your PC and in your repo's private GitHub secrets, never in the code.
+
+1. **Create the key in Android Studio.** Open the project, then **Build > Generate Signed App Bundle or APK...**, pick **APK**, **Next**, then **Create new...** under "Key store path". Fill in:
+    - **Key store path:** click the folder icon, pick your **Documents** folder, and name the file `focusblocker-release.jks`.
+    - **Password** and **Confirm:** a new password. Write it down or save it in a password manager.
+    - **Alias:** `focusblocker`
+    - **Key password:** the same password as above.
+    - **First and Last Name:** anything, for example your first name. Leave the rest empty.
+    
+    Click **OK**. The file is now in Documents. Click **Cancel** to close the rest of the wizard; you don't need to build anything.
+2. **Copy the key as text.** Open **PowerShell** (Start menu, type PowerShell) and paste this line, then press Enter. It copies the key to the clipboard as text:
+    ```powershell
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes([Environment]::GetFolderPath("MyDocuments") + "\focusblocker-release.jks")) | Set-Clipboard
+    ```
+3. **Add two secrets on GitHub.** In a browser go to the repo, then **Settings > Secrets and variables > Actions > New repository secret**:
+    - Name `SIGNING_KEYSTORE_BASE64`, value: paste (Ctrl+V). **Add secret**.
+    - **New repository secret** again. Name `SIGNING_STORE_PASSWORD`, value: the password from step 1. **Add secret**.
+4. **Back up the key.** Keep `focusblocker-release.jks` and its password somewhere safe (a USB stick, cloud drive or password manager). If it's lost, a new key works, but the phone would need one uninstall, which wipes the app's history.
+5. **Make the first release.** On GitHub open **Actions > Release > Run workflow** (branch `main`) and press the green button. After about 5 minutes a release appears. From then on, every merge to `main` makes a new one by itself.
+
+### One-time: switch the phone to the GitHub version
+
+The version Android Studio installed is signed with a different key, so it has to go once. **This deletes the app's saved history and settings** (Good/bad choices, paired tags, websites).
+
+1. If a focus session is running, end it first with a tag (or wait for it to end).
+2. **Uninstall the old app:** long-press Focus Blocker, **App info > Uninstall**.
+3. **Download:** on the phone, open Chrome, go to `github.com/MaxLT-cmd/AppBlockingApp/releases/latest` and sign in to GitHub if asked (the repo is private). Under **Assets**, tap `FocusBlocker-<version>.apk`.
+4. **Install:** tap the download when it finishes (or open it from **Files > Downloads**). The first time, Android asks to allow Chrome to install unknown apps: tap **Settings**, switch on **Allow from this source**, and go back. Tap **Install**. If Google Play Protect warns about an unknown app, tap **More details > Install anyway**.
+5. **Allow restricted settings** before switching on Accessibility (Android blocks it for apps from outside a store): **Settings > Apps > Focus Blocker > ⋮ menu (top right) > Allow restricted settings**, and confirm with your PIN or fingerprint.
+6. Open Focus Blocker and work through the **Setup** tab: Usage access, Accessibility, battery, NFC and pairing a tag again.
+
+### Updating later
+
+1. When a new version is merged, open `github.com/MaxLT-cmd/AppBlockingApp/releases/latest` in Chrome on the phone.
+2. Tap the APK under **Assets**, then open it and tap **Update**. Don't uninstall first: updating over the top keeps your data.
+
+Notes:
+- After switching, don't press **Run** in Android Studio for this phone any more. That installs the differently signed debug version, which can't install over the top and would ask you to uninstall.
+- After an update, glance at the **Setup** tab to check everything is still green.
+- Every push also builds a test debug APK (**Actions** tab, **Build** run, **focus-blocker-debug-apk**). That one is for checking builds, not for installing.
 
 ## Testing strict mode
 

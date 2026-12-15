@@ -16,9 +16,28 @@ android {
         versionName = "0.8.0"
     }
 
+    // Release signing for the APK that GitHub builds. The key never lives in the repo:
+    // the Release workflow writes it from GitHub secrets to a temporary file and passes
+    // its path and passwords in these environment variables.
+    val releaseKeystore = System.getenv("SIGNING_KEYSTORE_PATH")
+    if (releaseKeystore != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "focusblocker"
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: System.getenv("SIGNING_STORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {
