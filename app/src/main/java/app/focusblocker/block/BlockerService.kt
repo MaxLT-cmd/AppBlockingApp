@@ -10,8 +10,6 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
-import app.focusblocker.block.reels.InstagramIds
-import app.focusblocker.block.reels.ReelsGuard
 import app.focusblocker.data.FocusStore
 import app.focusblocker.work.UsageSaveWorker
 import java.util.concurrent.ExecutorService
@@ -19,9 +17,8 @@ import java.util.concurrent.Executors
 
 /**
  * Android tells this service whenever another app's window comes to the front. If that app is
- * blocked, the service shows the blocked screen over it. For apps it only looks at which app is
- * open. Inside Instagram it also checks a few view ids to spot Reels ([ReelsGuard]); it never
- * reads text, captions, names or messages.
+ * blocked, the service shows the blocked screen over it. It only looks at which app is open,
+ * never at what's on the screen.
  */
 class BlockerService : AccessibilityService() {
 
@@ -40,7 +37,6 @@ class BlockerService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var worker: ExecutorService
     private lateinit var policy: BlockPolicy
-    private var reels: ReelsGuard? = null
 
     /** Windows from these don't count as "switching app" (notification shade, keyboard). */
     private var passThrough: Set<String> = emptySet()
@@ -60,12 +56,10 @@ class BlockerService : AccessibilityService() {
             add("com.android.systemui")
             getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.mapTo(this) { it.packageName }
         }
-        reels = ReelsGuard(this)
         UsageSaveWorker.schedule(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.packageName?.toString() == InstagramIds.PACKAGE) reels?.onInstagramEvent()
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg in passThrough) return
@@ -108,7 +102,6 @@ class BlockerService : AccessibilityService() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
-        reels?.stop()
         if (::worker.isInitialized) worker.shutdownNow()
         super.onDestroy()
     }
