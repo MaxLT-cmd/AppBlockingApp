@@ -357,7 +357,7 @@ private fun StrictCard(lock: StrictLock, focusUntil: Long) {
         )
         Text(
             (if (lock == StrictLock.Focus) "A focus session is running" else "You've used today's limit for bad apps") +
-                , so you can only make things stricter: mark apps or sites Bad or N/A, add sites, or lower the limit. " +
+                ", so you can only make things stricter: mark apps or sites Bad or N/A, add sites, or lower the limit. " +
                 "Marking them Good, removing sites or raising the limit waits until then.",
             fontSize = 13.sp,
             lineHeight = 18.sp,
