@@ -8,6 +8,8 @@ import app.focusblocker.data.FocusStore
 import app.focusblocker.data.Label
 import app.focusblocker.data.LabelRepository
 import app.focusblocker.data.LabelResolver
+import app.focusblocker.data.SiteStore
+import app.focusblocker.data.Sites
 import app.focusblocker.data.UsageReader
 import java.time.LocalDate
 
@@ -33,6 +35,7 @@ class BlockPolicy(context: Context) {
     private val labels = LabelRepository(app)
     private val focus = FocusStore.get(app)
     private val reader = UsageReader(app)
+    private val sites = SiteStore(app)
     private val safe: Set<String> by lazy { neverBlocked() }
 
     fun check(pkg: String, now: Long = System.currentTimeMillis()): Verdict {
@@ -51,6 +54,23 @@ class BlockPolicy(context: Context) {
         val left = labels.badLimitMs - used
         if (left <= 0) return Verdict(BlockReason.Limit, null)
         // Check again around when the limit runs out (time in this app counts down the limit).
+        return Verdict(null, left.coerceIn(5_000L, 60_000L))
+    }
+
+    /**
+     * Same rules for a website open in Chrome: during focus, Bad and N/A sites are blocked;
+     * outside focus, Bad sites are blocked once today's bad-app time reaches the daily limit.
+     * Sites that aren't listed are Good. [host] is the address bar's host, e.g. "old.reddit.com".
+     */
+    fun checkSite(host: String, now: Long = System.currentTimeMillis()): Verdict {
+        val label = Sites.match(host, sites.all())?.second ?: Label.Good
+        if (label == Label.Good) return Verdict(null, null)
+
+        if (focus.isFocusActive(now)) return Verdict(BlockReason.Focus, null)
+        if (label != Label.Bad) return Verdict(null, null)
+
+        val left = labels.badLimitMs - badTimeToday()
+        if (left <= 0) return Verdict(BlockReason.Limit, null)
         return Verdict(null, left.coerceIn(5_000L, 60_000L))
     }
 

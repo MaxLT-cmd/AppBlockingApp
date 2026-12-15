@@ -15,7 +15,7 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | 3. NFC focus sessions | Pair stickers in the Focus tab. Tapping a paired tag outside focus offers to start a session (block until a time, defaulting to the length of your last session, or 2 hours the first time). Tapping one during focus offers "End focus now", which is the only way to end early. Tags can't be paired or removed during focus | Built, being tested |
 | 4. Strict mode | During a focus session, and once today's bad-app limit is used up (until midnight), the Good/bad tab only lets you make things stricter: you can mark apps Bad or N/A and lower the limit, but not mark them Good or raise the limit. A running session can be made longer but not shorter. Switching Accessibility off is deliberately left possible. No emergency unlock: the session ends at its end time or with a tag | Built, being tested |
 | 5. Setup checklist | A Setup tab that checks Usage access, Accessibility (the blocker), battery (unrestricted, so Android doesn't pause the app), NFC, and that at least one tag is paired. Anything off turns red with a button to fix it, the tab shows a red count, and the Usage tab shows a warning strip | Built, being tested |
-| 6. Website blocking | Blocks chosen sites in Chrome | Not started |
+| 6. Website blocking | List sites in the Good/bad tab (Bad by default). They follow the app rules: Bad and N/A sites are blocked during focus, Bad sites once the daily limit is used up, and strict mode applies (you can add sites or make them stricter, not remove them). The Accessibility service reads Chrome's address bar to spot them. No emergency unlock | Built, being tested |
 
 Later ideas: schedules (e.g. weekdays 9 to 5), several NFC tags for different modes, uninstall protection, a home screen widget, exporting your data to a file.
 
@@ -26,7 +26,7 @@ The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6ph
 | Feature | Android capability |
 | --- | --- |
 | Screen time | `UsageStatsManager` ("Usage access") |
-| Spotting a blocked app or website | `AccessibilityService` |
+| Spotting a blocked app or website | `AccessibilityService` (for websites it reads only Chrome's address bar) |
 | Block screen | Full-screen activity / "Display over other apps" |
 | Staying alive in the background | Foreground service with a small notification |
 | NFC tag tap | The app writes a `focusblocker://tag` link onto the sticker when pairing, so tapping it opens the app; the sticker's serial number must also match a paired tag |
@@ -76,6 +76,20 @@ Every push builds a test APK on GitHub (the **Actions** tab, then the latest run
 5. **Paired tag:** with no tags paired, **Pair a tag** jumps to the Focus tab, where tags are paired.
 6. When everything is green, the red number and the warning strip disappear.
 
+## Testing website blocking
+
+After updating, if sites aren't blocked, switch **Focus Blocker** off and on again in **Settings > Accessibility**: the service now needs to read Chrome's address bar, and Android may ask you to allow that.
+
+1. **Add a site:** in **Good/bad**, scroll to **Websites in Chrome**, tap **Add a website**, type `reddit.com` and keep it **Bad**. Try `https://www.YouTube.com/watch?v=x` too: it's saved as `youtube.com`.
+2. **Focus:** start a 15 min session, open Chrome and go to reddit.com. Chrome goes back a page and the red screen says "reddit.com is blocked". `old.reddit.com` is blocked too. Another site, such as wikipedia.org, opens normally.
+3. **N/A:** mark a second site N/A. It's blocked during focus and open outside it.
+4. **Typing isn't judged:** during focus, type `reddit.com` in Chrome's address bar without pressing Enter. Nothing happens until the page loads.
+5. **Strict mode:** during focus, the remove button (✕) and **Good** are greyed out for listed sites and show the "Strict mode" message. Adding a new site works and it's blocked straight away.
+6. **Daily limit:** end focus (tag or end time), set the limit to 15 min and use a Bad app until the limit is used up. Bad sites are now blocked in Chrome, N/A sites aren't. Next day they open again.
+7. **Ending:** when focus ends, the blocked screen turns green and offers to open Chrome.
+
+Known gaps: only Chrome is checked (other browsers can be marked Bad as apps). Time on a site isn't counted on its own: it counts as Chrome time.
+
 ## Project layout
 
 ```
@@ -87,6 +101,7 @@ app/src/main/java/app/focusblocker/
     data/UsageRepository.kt              combines the two
     data/FocusStore.kt                   focus sessions and attempt counts
     data/TagStore.kt                     paired NFC tags
+    data/SiteStore.kt                    listed websites and how a site name is read from an address
     nfc/                                 pairing a tag, and what happens when one is tapped
     block/BlockPolicy.kt                 decides whether an app is blocked right now
     block/BlockerService.kt              Accessibility service that spots blocked apps
@@ -111,7 +126,7 @@ Still open:
 
 
 - [ ] **Daily limits:** stage 2 blocks Bad apps once all Bad apps together pass the daily limit (default 1h 30m). Do you also want limits for single apps, like StayFree's usage limits?
-- [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
+- [ ] **Websites:** do you use any browser other than Chrome? Only Chrome is checked for now.
 - [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
 - [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
 - [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?
