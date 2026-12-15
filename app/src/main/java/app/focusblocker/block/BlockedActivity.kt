@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.focusblocker.data.FocusStore
 import app.focusblocker.data.LabelRepository
+import app.focusblocker.data.TagStore
 import app.focusblocker.ui.A2
 import app.focusblocker.ui.FocusBlockerTheme
 import app.focusblocker.ui.formatClock
@@ -178,7 +179,8 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
             val body = when {
                 !stillBlocked -> "Your focus session has ended."
                 reason == BlockReason.Focus ->
-                    "Focus runs until ${formatClock(focus.focusUntil)}. Bad and N/A apps are blocked until then."
+                    "Focus runs until ${formatClock(focus.focusUntil)}. Bad and N/A apps are blocked until then." +
+                        if (TagStore.get(context).all().isNotEmpty()) " Tap one of your NFC tags to end early." else ""
                 i == null -> "You've reached today's limit for bad apps."
                 else -> "You've had ${formatDuration(i.badToday)} of bad apps today, over your " +
                     "${formatDuration(i.limitMs)} limit. It resets at midnight."

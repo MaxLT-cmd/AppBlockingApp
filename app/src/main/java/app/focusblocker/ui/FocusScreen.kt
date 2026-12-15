@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -61,6 +63,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.focusblocker.block.BlockerService
 import app.focusblocker.data.FocusStore
+import app.focusblocker.data.PairedTag
+import app.focusblocker.data.TagStore
+import app.focusblocker.nfc.FocusTag
+import app.focusblocker.nfc.PairTagActivity
 import app.focusblocker.data.Label
 import app.focusblocker.data.LabelRepository
 import kotlinx.coroutines.Dispatchers
@@ -110,8 +116,12 @@ fun FocusScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         version // read so the screen redraws when it changes
-        if (focus.isFocusActive(now)) {
+        val tagStore = remember { TagStore.get(context) }
+        val tags = remember(refreshKey, version) { tagStore.all() }
+        val active = focus.isFocusActive(now)
+        if (active) {
             ActiveFocus(focus, now, blockedCount)
+            EndEarlyCard(tagCount = tags.size, endsAt = focus.focusUntil)
         } else {
             StartFocus(
                 blockerOn = blockerOn,
@@ -122,26 +132,64 @@ fun FocusScreen(
                     version++
                 },
             )
+            TagsCard(
+                tags = tags,
+                onAdd = { context.startActivity(Intent(context, PairTagActivity::class.java)) },
+                onRemove = { tag ->
+                    tagStore.remove(tag.id)
+                    version++
+                },
+            )
         }
+        val nfcOn = remember(refreshKey) { FocusTag.nfcOn(context) }
+        if (FocusTag.hasNfc(context) && !nfcOn) NfcOffCard()
         if (!blockerOn) BlockerOffCard()
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StartFocus(blockerOn: Boolean, blockedCount: Int?, onEditLabels: () -> Unit, onStart: (Long) -> Unit) {
     val context = LocalContext.current
-    var until by remember { mutableLongStateOf(defaultUntil()) }
-    var picking by remember { mutableStateOf(false) }
+    var until by remember { mutableLongStateOf(defaultUntil(FocusStore.get(context).lastLengthMs)) }
 
     Text("Focus", fontSize = 28.sp)
     Text(
         "Block bad and N/A apps until a time you choose. Good apps stay open. " +
-            "Once started, it can't be stopped early, so pick the time with care.",
+            "There's no stop button: only a tap of one of your NFC tags ends it early.",
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = A2.OnSurfaceVariant,
     )
+
+    BlockUntilCard(until = until, onChange = { until = it })
+
+    if (blockedCount == 0) {
+        InfoCard(
+            icon = Icons.Filled.Warning,
+            iconColor = A2.Bad,
+            title = "Nothing to block yet",
+            text = "Every app is Good. Mark distracting apps as Bad or N/A first.",
+            background = A2.BadContainer,
+            action = "Edit good / bad" to onEditLabels,
+        )
+    }
+
+    Button(
+        onClick = { onStart(futureOrTomorrow(until)) },
+        enabled = blockerOn,
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = A2.Primary),
+    ) {
+        Text("Start focus", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** The "Block until [time]" card: big clock time, a Change button, and 30 min / 1 h / 2 h chips. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BlockUntilCard(until: Long, onChange: (Long) -> Unit) {
+    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -168,34 +216,10 @@ private fun StartFocus(blockerOn: Boolean, blockedCount: Int?, onEditLabels: () 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(30, 60, 120).forEach { minutes ->
                 QuickChip(if (minutes < 60) "${minutes} min" else "${minutes / 60} h") {
-                    until = System.currentTimeMillis() + minutes * 60_000L
+                    onChange(System.currentTimeMillis() + minutes * 60_000L)
                 }
             }
         }
-    }
-
-    if (blockedCount == 0) {
-        InfoCard(
-            icon = Icons.Filled.Warning,
-            iconColor = A2.Bad,
-            title = "Nothing to block yet",
-            text = "Every app is Good. Mark distracting apps as Bad or N/A first.",
-            background = A2.BadContainer,
-            action = "Edit good / bad" to onEditLabels,
-        )
-    }
-
-    Button(
-        onClick = {
-            // A time that has already passed means tomorrow.
-            val t = if (until <= System.currentTimeMillis()) until + 24 * 3_600_000L else until
-            onStart(t)
-        },
-        enabled = blockerOn,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = A2.Primary),
-    ) {
-        Text("Start focus", fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 
     if (picking) {
@@ -217,7 +241,7 @@ private fun StartFocus(blockerOn: Boolean, blockedCount: Int?, onEditLabels: () 
             },
             confirmButton = {
                 TextButton(onClick = {
-                    until = nextOccurrence(LocalTime.of(state.hour, state.minute))
+                    onChange(nextOccurrence(LocalTime.of(state.hour, state.minute)))
                     picking = false
                 }) { Text("OK") }
             },
@@ -296,6 +320,101 @@ private fun ActiveFocus(focus: FocusStore, now: Long, blockedCount: Int?) {
         title = "Good apps still open",
         text = "Anything you marked Good works as normal.",
         background = A2.GoodContainer,
+    )
+}
+
+/** During focus: how to end early. Tags can't be added or removed until the session ends. */
+@Composable
+private fun EndEarlyCard(tagCount: Int, endsAt: Long) {
+    InfoCard(
+        icon = Icons.Filled.Info,
+        iconColor = A2.Primary,
+        title = if (tagCount == 0) "No NFC tag paired" else "Tap a tag to end early",
+        text = if (tagCount == 0) {
+            "This session runs until ${formatClock(endsAt)}. Pair a tag after it ends to be able to stop sessions early."
+        } else {
+            "Unlock your phone and hold it on one of your ${if (tagCount == 1) "paired tag" else "$tagCount paired tags"}. " +
+                "Tags can't be added or removed until focus ends."
+        },
+        background = A2.Card,
+    )
+}
+
+/** Outside focus: the list of paired NFC tags, with Add and Remove. */
+@Composable
+private fun TagsCard(tags: List<PairedTag>, onAdd: () -> Unit, onRemove: (PairedTag) -> Unit) {
+    var removing by remember { mutableStateOf<PairedTag?>(null) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(A2.Card)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("NFC tags", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(
+            if (tags.isEmpty()) {
+                "Pair a sticker to start focus by tapping it, and to be able to end a session early. " +
+                    "Without a tag, a session always runs to its end time."
+            } else {
+                "Tap a tag to start focus. During focus, tapping a tag is the only way to end early."
+            },
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = A2.OnSurfaceVariant,
+        )
+        tags.forEach { tag ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(A2.Background)
+                    .padding(start = 16.dp, end = 4.dp)
+                    .heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tag.name, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { removing = tag }) { Text("Remove", color = A2.Bad) }
+            }
+        }
+        OutlinedButton(onClick = onAdd) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color(0xFF00574F), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (tags.isEmpty()) "Pair a tag" else "Pair another tag", color = Color(0xFF00574F))
+        }
+    }
+
+    removing?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Remove ${tag.name}?") },
+            text = { Text("Tapping this sticker will no longer start or end focus. You can pair it again later.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemove(tag)
+                    removing = null
+                }) { Text("Remove", color = A2.Bad) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+            containerColor = A2.Background,
+        )
+    }
+}
+
+/** NFC is switched off, so tag taps do nothing. */
+@Composable
+private fun NfcOffCard() {
+    val context = LocalContext.current
+    InfoCard(
+        icon = Icons.Filled.Warning,
+        iconColor = A2.Bad,
+        title = "NFC is switched off",
+        text = "Tags only work with NFC on.",
+        background = A2.BadContainer,
+        action = "Turn on" to {
+            context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
     )
 }
 
@@ -384,12 +503,16 @@ private fun QuickChip(text: String, onClick: () -> Unit) {
     ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
 }
 
-/** One hour from now, rounded up to the next 5 minutes. */
-private fun defaultUntil(): Long {
+/** [lengthMs] from now (by default the length of the last session), rounded up to the next 5 minutes. */
+fun defaultUntil(lengthMs: Long): Long {
     val fiveMin = 5 * 60_000L
-    val t = System.currentTimeMillis() + 3_600_000L
+    val t = System.currentTimeMillis() + lengthMs
     return (t + fiveMin - 1) / fiveMin * fiveMin
 }
+
+/** A time that has already passed (the screen was left open) means the same time tomorrow. */
+fun futureOrTomorrow(until: Long): Long =
+    if (until <= System.currentTimeMillis()) until + 24 * 3_600_000L else until
 
 /** The next time the clock shows [time]: today if still ahead, otherwise tomorrow. */
 private fun nextOccurrence(time: LocalTime): Long {

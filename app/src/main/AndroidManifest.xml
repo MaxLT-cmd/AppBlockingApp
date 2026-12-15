@@ -18,6 +18,10 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Read and write the NFC stickers that start and end focus. Works fully offline. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+
     <application
         android:name=".FocusBlockerApp"
         android:allowBackup="false"
@@ -45,6 +49,28 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:taskAffinity="app.focusblocker.blocked" />
+
+        <!--
+            Opens when the phone touches a paired focus tag (one carrying focusblocker://tag).
+            The app also checks the tag's serial number, so the link alone does nothing.
+        -->
+        <activity
+            android:name=".nfc.TagActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.focusblocker.tag">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="focusblocker" android:host="tag" />
+            </intent-filter>
+        </activity>
+
+        <!-- Pairs a new sticker. -->
+        <activity
+            android:name=".nfc.PairTagActivity"
+            android:exported="false" />
 
         <!--
             Notices which app comes to the front so blocked apps can be covered.
