@@ -31,7 +31,16 @@ class FocusStore private constructor(context: Context) {
 
     fun isFocusActive(now: Long = System.currentTimeMillis()): Boolean = now < focusUntil
 
+    /**
+     * Starts a session. If one is already running this can only make it longer (strict mode):
+     * a new, earlier end time is ignored.
+     */
     fun startFocus(until: Long, now: Long = System.currentTimeMillis()) {
+        if (isFocusActive(now) && until <= focusUntil) return
+        if (isFocusActive(now)) {
+            prefs.edit().putLong("focus_until", until).apply()
+            return
+        }
         prefs.edit()
             .putLong("focus_start", now)
             .putLong("focus_until", until)

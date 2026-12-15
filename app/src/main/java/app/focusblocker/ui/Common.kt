@@ -80,9 +80,18 @@ fun AppIcon(info: AppInfo, size: Dp) {
     }
 }
 
-/** Good | N/A | Bad picker, as in the A2 mockup. */
+/**
+ * Good | N/A | Bad picker, as in the A2 mockup. Choices that [allowed] rejects (strict mode)
+ * are greyed out; tapping one calls [onLocked] instead of [onPick].
+ */
 @Composable
-fun LabelPicker(selected: Label, onPick: (Label) -> Unit, dimmed: Boolean = false) {
+fun LabelPicker(
+    selected: Label,
+    onPick: (Label) -> Unit,
+    dimmed: Boolean = false,
+    allowed: (Label) -> Boolean = { true },
+    onLocked: () -> Unit = {},
+) {
     Row(
         Modifier
             .clip(RoundedCornerShape(18.dp))
@@ -90,7 +99,9 @@ fun LabelPicker(selected: Label, onPick: (Label) -> Unit, dimmed: Boolean = fals
     ) {
         Label.entries.forEach { l ->
             val on = l == selected
+            val ok = on || allowed(l)
             val (bg, fg) = when {
+                !on && !ok -> A2.Track to A2.Outline
                 !on -> Color.White to A2.OnSurfaceVariant
                 l == Label.Good -> A2.GoodText to Color.White
                 l == Label.Bad -> A2.Bad to Color.White
@@ -102,7 +113,7 @@ fun LabelPicker(selected: Label, onPick: (Label) -> Unit, dimmed: Boolean = fals
                     .defaultMinSize(minWidth = 48.dp)
                     .background(if (on && dimmed) bg.copy(alpha = 0.55f) else bg)
                     .semantics { this.selected = on }
-                    .clickable(role = Role.RadioButton) { onPick(l) }
+                    .clickable(role = Role.RadioButton) { if (ok) onPick(l) else onLocked() }
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {

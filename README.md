@@ -13,7 +13,7 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built |
 | 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. A session can't be stopped early: it runs to its end time. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
 | 3. NFC focus sessions | Pair stickers in the Focus tab. Tapping a paired tag outside focus offers to start a session (block until a time, defaulting to the length of your last session, or 2 hours the first time). Tapping one during focus offers "End focus now", which is the only way to end early. Tags can't be paired or removed during focus | Built, being tested |
-| 4. Strict mode | Blocks the app's own settings and Accessibility settings during a session. No emergency unlock: deleting the app is the only fail-safe | Not started |
+| 4. Strict mode | During a focus session, and once today's bad-app limit is used up (until midnight), the Good/bad tab only lets you make things stricter: you can mark apps Bad or N/A and lower the limit, but not mark them Good or raise the limit. A running session can be made longer but not shorter. Switching Accessibility off is deliberately left possible. No emergency unlock: the session ends at its end time or with a tag | Built, being tested |
 | 5. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
 | 6. Website blocking | Blocks chosen sites in Chrome | Not started |
 
@@ -57,6 +57,15 @@ Notes:
 ### Alternative: install the APK that GitHub builds
 
 Every push builds a test APK on GitHub (the **Actions** tab, then the latest run, then **focus-blocker-debug-apk** under Artifacts). Android Studio is still the recommended route, because an APK built on GitHub is signed with a different key, and switching between the two means uninstalling first, which wipes the app's data.
+
+## Testing strict mode
+
+1. **During focus:** mark one app (say YouTube) Bad, then start a 15 min session. Open **Good/bad**: a red "Strict mode until ..." card is at the top. YouTube's **Good** button is greyed out and tapping it shows a "Strict mode" message; **N/A** is greyed too. Mark another app Bad: that works, and it's blocked straight away.
+2. **Categories and Reset:** during focus, try setting a category from Bad to Good: it's refused. An app you marked Bad whose category is Good shows "Own choice" without **Reset**.
+3. **Limit:** during focus, tap the daily limit. Only the same or lower times can be picked.
+4. **Focus tab:** shows a "Strict mode is on" card.
+5. **Ending:** tap a paired tag and choose **End focus now** (or wait for the end time). The Good/bad tab unlocks within about 15 seconds.
+6. **Limit lock:** set the limit to 15 min and use a Bad app until it's blocked. Open **Good/bad**: it says "Strict mode until midnight" and the same rules apply. Next day it unlocks.
 
 ## Project layout
 
