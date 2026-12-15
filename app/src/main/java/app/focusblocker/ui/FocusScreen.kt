@@ -141,7 +141,6 @@ fun FocusScreen(
                 },
             )
         }
-        ReelsCard(focusActive = active, now = now, refreshKey = refreshKey)
         val nfcOn = remember(refreshKey) { FocusTag.nfcOn(context) }
         if (FocusTag.hasNfc(context) && !nfcOn) NfcOffCard()
         if (!blockerOn) BlockerOffCard()
@@ -433,9 +432,8 @@ private fun BlockerOffCard() {
     ) {
         Text("Blocking is switched off", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = A2.OnBadContainer)
         Text(
-            "Focus Blocker uses Android's Accessibility setting to see which app is open, and to spot Instagram " +
-                "Reels. It never reads text, captions, names or messages. Open the settings, tap Focus Blocker, " +
-                "and switch it on.",
+            "Focus Blocker uses Android's Accessibility setting to see which app is open. It only checks the app's " +
+                "name, never what's on screen. Open the settings, tap Focus Blocker, and switch it on.",
             fontSize = 14.sp,
             lineHeight = 20.sp,
             color = A2.OnBadContainer,

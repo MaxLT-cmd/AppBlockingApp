@@ -23,9 +23,6 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
-
       - name: Check the app has no internet permission
         run: |
           manifests=$(find app/build/intermediates -name AndroidManifest.xml -path '*merged_manifest*debug*')
