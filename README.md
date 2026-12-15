@@ -11,10 +11,10 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | Stage | What it does | Status |
 | --- | --- | --- |
 | 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built |
-| 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. Emergency unlock: wait 15 minutes, then focus ends and the limit is off for the rest of the day. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
+| 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. A session can't be stopped early: it runs to its end time. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
 | 3. In-app content blocking | Blocks Instagram Reels but keeps the rest of Instagram usable: the Accessibility service spots the Reels screen and sends you back. A setting picks when: Always, Only during focus, or Off. Other feeds (e.g. YouTube Shorts) can follow. Instagram updates may occasionally break detection | Not started, top priority after stage 2 |
 | 4. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
-| 5. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
+| 5. Strict mode | Blocks the app's own settings and Accessibility settings during a session. No emergency unlock: deleting the app is the only fail-safe | Not started |
 | 6. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
 | 7. Website blocking | Blocks chosen sites in Chrome | Not started |
 
@@ -68,7 +68,7 @@ app/src/main/java/app/focusblocker/
     data/UsageReader.kt                  reads screen time from Android
     data/UsageStore.kt                   saves daily totals on the phone
     data/UsageRepository.kt              combines the two
-    data/FocusStore.kt                   focus sessions, emergency unlock, attempt counts
+    data/FocusStore.kt                   focus sessions and attempt counts
     block/BlockPolicy.kt                 decides whether an app is blocked right now
     block/BlockerService.kt              Accessibility service that spots blocked apps
     block/BlockedActivity.kt             the red "blocked" screen
@@ -82,6 +82,7 @@ app/src/main/java/app/focusblocker/
 These shape stages 2 to 7. Answers can go straight into this list.
 
 Decided (2026-12-11):
+- **No emergency unlock** (2026-12-15): sessions run to their end time, or until the NFC tag ends them. Deleting the app is the fail-safe.
 - **Focus session length:** time-based, "block until" a chosen time. The tag starts a session and can end it early.
 - **What gets blocked:** Bad and N/A apps during focus. Every app starts as Good, so nothing is blocked by mistake.
 - **In-app content:** block Instagram Reels first (Max's top priority), leaving the rest of Instagram usable. When it applies is a setting you choose: Always, Only during focus, or Off.
@@ -93,7 +94,6 @@ Still open:
 - [ ] **Daily limits:** stage 2 blocks Bad apps once all Bad apps together pass the daily limit (default 1h 30m). Do you also want limits for single apps, like StayFree's usage limits?
 - [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
 - [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
-- [ ] **Emergency unlock:** stage 2 allows it any number of times, each with a 15-minute wait. Keep that, or only once a day?
 - [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
 - [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one? (Max has a 30-pack of NTAG215 stickers.)
 - [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?

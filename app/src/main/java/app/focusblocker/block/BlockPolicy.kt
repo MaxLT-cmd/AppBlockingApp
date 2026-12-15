@@ -37,7 +37,6 @@ class BlockPolicy(context: Context) {
 
     fun check(pkg: String, now: Long = System.currentTimeMillis()): Verdict {
         if (pkg in safe) return Verdict(null, null)
-        focus.applyEmergencyIfDue(now)
 
         val resolver = labels.resolver()
         val label = resolver.labelOf(pkg)
@@ -45,8 +44,8 @@ class BlockPolicy(context: Context) {
 
         if (focus.isFocusActive(now)) return Verdict(BlockReason.Focus, null)
 
-        // Not in focus: keep an eye on this app in case a session starts or the unlock wait ends.
-        if (label != Label.Bad || focus.isLimitLiftedToday()) return Verdict(null, 60_000L)
+        // N/A apps are only blocked during focus.
+        if (label != Label.Bad) return Verdict(null, null)
 
         val used = badTimeToday(resolver)
         val left = labels.badLimitMs - used

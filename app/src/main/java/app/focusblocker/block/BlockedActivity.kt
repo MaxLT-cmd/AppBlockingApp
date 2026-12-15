@@ -49,7 +49,6 @@ import app.focusblocker.data.LabelRepository
 import app.focusblocker.ui.A2
 import app.focusblocker.ui.FocusBlockerTheme
 import app.focusblocker.ui.formatClock
-import app.focusblocker.ui.formatCountdown
 import app.focusblocker.ui.formatDuration
 import app.focusblocker.ui.rememberAppInfo
 import kotlinx.coroutines.Dispatchers
@@ -137,19 +136,14 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
             )
         }
     }
-    // Ticks every second so the emergency countdown moves; also applies the unlock when due.
+    // Ticks so the screen notices when a focus session ends while it is showing.
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
-            focus.applyEmergencyIfDue()
             value = System.currentTimeMillis()
             delay(1_000)
         }
     }
-    val readyAt = focus.emergencyReadyAt
-    val stillBlocked = when (reason) {
-        BlockReason.Focus -> focus.isFocusActive(now)
-        BlockReason.Limit -> !focus.isLimitLiftedToday()
-    }
+    val stillBlocked = reason == BlockReason.Limit || focus.isFocusActive(now)
 
     Box(
         Modifier.fillMaxSize().background(if (stillBlocked) A2.BadContainer else A2.GoodContainer).safeDrawingPadding(),
@@ -182,8 +176,7 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
 
             val i = info
             val body = when {
-                !stillBlocked && reason == BlockReason.Focus -> "Your emergency unlock is through, so the focus session has ended."
-                !stillBlocked -> "Your emergency unlock is through, so the bad-app limit is off for the rest of today."
+                !stillBlocked -> "Your focus session has ended."
                 reason == BlockReason.Focus ->
                     "Focus runs until ${formatClock(focus.focusUntil)}. Bad and N/A apps are blocked until then."
                 i == null -> "You've reached today's limit for bad apps."
@@ -205,18 +198,6 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = A2.Primary),
                 ) { Text("Go to home screen", fontSize = 16.sp, fontWeight = FontWeight.Medium) }
-
-                if (readyAt == 0L) {
-                    LinkButton("Emergency unlock (wait 15 min)") { focus.requestEmergency() }
-                } else {
-                    Text(
-                        "Emergency unlock in ${formatCountdown(readyAt - now)}",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = A2.OnSurface,
-                    )
-                    LinkButton("Cancel unlock") { focus.cancelEmergency() }
-                }
             } else {
                 Button(
                     onClick = { onOpen(pkg) },

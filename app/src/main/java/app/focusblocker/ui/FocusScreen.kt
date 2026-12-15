@@ -80,12 +80,11 @@ fun FocusScreen(
 ) {
     val context = LocalContext.current
     val focus = remember { FocusStore.get(context) }
-    // Bumped to redraw after starting a session or tapping the emergency unlock.
+    // Bumped to redraw straight after starting a session.
     var version by remember { mutableIntStateOf(0) }
 
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
-            focus.applyEmergencyIfDue()
             value = System.currentTimeMillis()
             delay(1_000)
         }
@@ -125,7 +124,6 @@ fun FocusScreen(
             )
         }
         if (!blockerOn) BlockerOffCard()
-        EmergencyRow(focus, now, onChange = { version++ })
     }
 }
 
@@ -139,7 +137,7 @@ private fun StartFocus(blockerOn: Boolean, blockedCount: Int?, onEditLabels: () 
     Text("Focus", fontSize = 28.sp)
     Text(
         "Block bad and N/A apps until a time you choose. Good apps stay open. " +
-            "Only an emergency unlock (a 15-minute wait) ends it early.",
+            "Once started, it can't be stopped early, so pick the time with care.",
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = A2.OnSurfaceVariant,
@@ -341,38 +339,6 @@ private fun BlockerOffCard() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }) { Text("Open App info", color = A2.Bad) }
-    }
-}
-
-/** Emergency unlock: shown during focus, or while an unlock is counting down. */
-@Composable
-private fun EmergencyRow(focus: FocusStore, now: Long, onChange: () -> Unit) {
-    val readyAt = focus.emergencyReadyAt
-    if (readyAt == 0L && !focus.isFocusActive(now)) return
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (readyAt == 0L) {
-            TextButton(onClick = { focus.requestEmergency(); onChange() }, modifier = Modifier.heightIn(min = 44.dp)) {
-                Text("Need out? Emergency unlock (wait 15 min)", color = Color(0xFF00574F), fontWeight = FontWeight.Medium)
-            }
-        } else {
-            Text(
-                "Emergency unlock in ${formatCountdown(readyAt - now)}",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                "Then focus ends and the bad-app limit is off for the rest of today.",
-                fontSize = 13.sp,
-                color = A2.OnSurfaceVariant,
-            )
-            TextButton(onClick = { focus.cancelEmergency(); onChange() }, modifier = Modifier.heightIn(min = 44.dp)) {
-                Text("Cancel unlock", color = Color(0xFF00574F), fontWeight = FontWeight.Medium)
-            }
-        }
     }
 }
 
