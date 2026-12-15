@@ -12,10 +12,11 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | --- | --- | --- |
 | 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built, being tested |
 | 2. Blocking | During a focus session, Bad and N/A apps are blocked; Good apps stay open. Every app starts as Good, so background apps are never blocked by mistake | Not started |
-| 3. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
-| 4. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
-| 5. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
-| 6. Website blocking | Blocks chosen sites in Chrome | Not started |
+| 3. In-app content blocking | Blocks Instagram Reels but keeps the rest of Instagram usable: the Accessibility service spots the Reels screen and sends you back. Other feeds (e.g. YouTube Shorts) can follow. Instagram updates may occasionally break detection | Not started, top priority after stage 2 |
+| 4. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
+| 5. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
+| 6. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
+| 7. Website blocking | Blocks chosen sites in Chrome | Not started |
 
 Later ideas: schedules (e.g. weekdays 9 to 5), several NFC tags for different modes, uninstall protection, a home screen widget, exporting your data to a file.
 
@@ -26,7 +27,7 @@ The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6ph
 | Feature | Android capability |
 | --- | --- |
 | Screen time | `UsageStatsManager` ("Usage access") |
-| Spotting a blocked app or website | `AccessibilityService` |
+| Spotting a blocked app, website or in-app screen (e.g. Reels) | `AccessibilityService` |
 | Block screen | Full-screen activity / "Display over other apps" |
 | Staying alive in the background | Foreground service with a small notification |
 | NFC tag tap | NFC intent filter reading a `focus://` link on the tag |
@@ -73,14 +74,17 @@ app/src/main/java/app/focusblocker/
 
 ## Open questions
 
-These shape stages 2 to 6. Answers can go straight into this list.
+These shape stages 2 to 7. Answers can go straight into this list.
 
 Decided (2026-12-11):
 - **Focus session length:** time-based, "block until" a chosen time. The tag starts a session and can end it early.
 - **What gets blocked:** Bad and N/A apps during focus. Every app starts as Good, so nothing is blocked by mistake.
+- **In-app content:** block Instagram Reels first (Max's top priority), leaving the rest of Instagram usable.
 - **NFC tags:** Summerbrite NTAG215 round stickers (504 bytes, rewritable), already bought.
 
 Still open:
+
+- [ ] **When to block Reels:** all the time, or only during focus sessions?
 
 - [ ] **Daily limits:** do you want per-app daily time limits outside focus sessions, like StayFree's usage limits? If so, which apps and how long?
 - [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
