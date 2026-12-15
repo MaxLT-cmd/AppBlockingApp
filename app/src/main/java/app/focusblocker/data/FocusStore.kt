@@ -25,7 +25,7 @@ class FocusStore private constructor(context: Context) {
 
     /**
      * Focus blocks apps until this time, in epoch ms. 0 or a past time means no session.
-     * There is deliberately no way to end a session early (an NFC tag will, in stage 4).
+     * There is no stop button: only a tap of a paired NFC tag can end a session early ([endFocus]).
      */
     val focusUntil: Long get() = prefs.getLong("focus_until", 0L)
 
@@ -36,8 +36,23 @@ class FocusStore private constructor(context: Context) {
             .putLong("focus_start", now)
             .putLong("focus_until", until)
             .putInt("session_attempts", 0)
+            .putLong("last_length", until - now)
             .apply()
     }
+
+    /**
+     * Ends the session now. Only called after a paired NFC tag was tapped.
+     * Returns how long the session ran, in ms.
+     */
+    fun endFocus(now: Long = System.currentTimeMillis()): Long {
+        val ran = (now - focusStart).coerceAtLeast(0L)
+        if (isFocusActive(now)) prefs.edit().putLong("focus_until", now).apply()
+        return ran
+    }
+
+    /** Length of the last session started, in ms; 2 hours if there hasn't been one. */
+    val lastLengthMs: Long
+        get() = prefs.getLong("last_length", 0L).takeIf { it >= 5 * 60_000L } ?: (2 * 3_600_000L)
 
     // ---- Attempts ---------------------------------------------------------------------
 

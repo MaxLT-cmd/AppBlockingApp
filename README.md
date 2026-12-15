@@ -13,7 +13,7 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 | 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built |
 | 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. A session can't be stopped early: it runs to its end time. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
 | 3. In-app content blocking | Blocks Instagram Reels but keeps the rest of Instagram usable: the Accessibility service spots the Reels screen and sends you back. A setting picks when: Always, Only during focus, or Off. Other feeds (e.g. YouTube Shorts) can follow. Instagram updates may occasionally break detection | Not started, top priority after stage 2 |
-| 4. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
+| 4. NFC focus sessions | Pair stickers in the Focus tab. Tapping a paired tag outside focus offers to start a session (block until a time, defaulting to the length of your last session, or 2 hours the first time). Tapping one during focus offers "End focus now", which is the only way to end early. Tags can't be paired or removed during focus | Built, being tested |
 | 5. Strict mode | Blocks the app's own settings and Accessibility settings during a session. No emergency unlock: deleting the app is the only fail-safe | Not started |
 | 6. Setup checklist | One screen showing which permissions are granted, with buttons to fix each | Not started |
 | 7. Website blocking | Blocks chosen sites in Chrome | Not started |
@@ -30,7 +30,7 @@ The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6ph
 | Spotting a blocked app, website or in-app screen (e.g. Reels) | `AccessibilityService` |
 | Block screen | Full-screen activity / "Display over other apps" |
 | Staying alive in the background | Foreground service with a small notification |
-| NFC tag tap | NFC intent filter reading a `focus://` link on the tag |
+| NFC tag tap | The app writes a `focusblocker://tag` link onto the sticker when pairing, so tapping it opens the app; the sticker's serial number must also match a paired tag |
 | Storage | SQLite database in the app's private storage, excluded from backups |
 
 Built with Kotlin and Jetpack Compose. Target phone: Pixel 6 on Android 16. Look: "A2" (light teal Material 3, red for bad time, green for good time), from the [design mockups](https://claude.ai/artifact/JGgesTtUNx6neqV2SdoDAC).
@@ -69,6 +69,8 @@ app/src/main/java/app/focusblocker/
     data/UsageStore.kt                   saves daily totals on the phone
     data/UsageRepository.kt              combines the two
     data/FocusStore.kt                   focus sessions and attempt counts
+    data/TagStore.kt                     paired NFC tags
+    nfc/                                 pairing a tag, and what happens when one is tapped
     block/BlockPolicy.kt                 decides whether an app is blocked right now
     block/BlockerService.kt              Accessibility service that spots blocked apps
     block/BlockedActivity.kt             the red "blocked" screen
@@ -86,7 +88,7 @@ Decided (2026-12-11):
 - **Focus session length:** time-based, "block until" a chosen time. The tag starts a session and can end it early.
 - **What gets blocked:** Bad and N/A apps during focus. Every app starts as Good, so nothing is blocked by mistake.
 - **In-app content:** block Instagram Reels first (Max's top priority), leaving the rest of Instagram usable. When it applies is a setting you choose: Always, Only during focus, or Off.
-- **NFC tags:** Summerbrite NTAG215 round stickers (504 bytes, rewritable), already bought.
+- **NFC tags:** Summerbrite NTAG215 round stickers (504 bytes, rewritable), already bought. Any number can be paired (e.g. home, work, one carried), and any paired tag starts or ends a session. The app writes the tag itself, so no other NFC app is needed.
 
 Still open:
 
@@ -95,5 +97,4 @@ Still open:
 - [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
 - [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
 - [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
-- [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one? (Max has a 30-pack of NTAG215 stickers.)
 - [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?
