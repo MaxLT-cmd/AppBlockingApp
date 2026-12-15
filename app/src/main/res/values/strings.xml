@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">Focus Blocker</string>
-    <string name="accessibility_description">Lets Focus Blocker see which app you open, so it can block bad and N/A apps during focus sessions and once you pass your daily limit. It only checks the app\'s name, never what is on the screen, and nothing leaves your phone: the app has no internet permission.</string>
+    <string name="accessibility_description">Lets Focus Blocker see which app you open, so it can block bad and N/A apps during focus sessions and once you pass your daily limit. In Chrome it also reads the address bar, so it can block the websites you list. It reads nothing else on the screen, and nothing leaves your phone: the app has no internet permission.</string>
 </resources>

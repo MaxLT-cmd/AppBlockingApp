@@ -62,15 +62,20 @@ class BlockedActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_PKG = "pkg"
         private const val EXTRA_REASON = "reason"
+        private const val EXTRA_SITE = "site"
 
-        fun intent(context: Context, pkg: String, reason: BlockReason): Intent =
+        /** [site] is set when a website (open in the browser [pkg]) is blocked, not the app. */
+        fun intent(context: Context, pkg: String, reason: BlockReason, site: String? = null): Intent =
             Intent(context, BlockedActivity::class.java)
                 .putExtra(EXTRA_PKG, pkg)
                 .putExtra(EXTRA_REASON, reason.name)
+                .putExtra(EXTRA_SITE, site)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
 
-    private var blocked by mutableStateOf<Pair<String, BlockReason>?>(null)
+    private class Blocked(val pkg: String, val reason: BlockReason, val site: String?)
+
+    private var blocked by mutableStateOf<Blocked?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,7 +88,7 @@ class BlockedActivity : ComponentActivity() {
         setContent {
             FocusBlockerTheme {
                 val b = blocked
-                if (b != null) BlockedScreen(b.first, b.second, onHome = ::goHome, onOpen = ::openApp)
+                if (b != null) BlockedScreen(b.pkg, b.reason, b.site, onHome = ::goHome, onOpen = ::openApp)
             }
         }
     }
@@ -97,7 +102,7 @@ class BlockedActivity : ComponentActivity() {
         val pkg = intent.getStringExtra(EXTRA_PKG) ?: return finish()
         val reason = runCatching { BlockReason.valueOf(intent.getStringExtra(EXTRA_REASON)!!) }
             .getOrDefault(BlockReason.Focus)
-        blocked = pkg to reason
+        blocked = Blocked(pkg, reason, intent.getStringExtra(EXTRA_SITE))
     }
 
     private fun goHome() {
@@ -121,7 +126,13 @@ private class BlockedInfo(
 )
 
 @Composable
-private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, onOpen: (String) -> Unit) {
+private fun BlockedScreen(
+    pkg: String,
+    reason: BlockReason,
+    site: String?,
+    onHome: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val focus = FocusStore.get(context)
     val app = rememberAppInfo(pkg)
@@ -168,9 +179,11 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
             }
 
+            val name = site ?: app.label
             val title = when {
-                !stillBlocked -> "${app.label} is unlocked"
-                reason == BlockReason.Focus -> "${app.label} is blocked"
+                !stillBlocked -> "$name is unlocked"
+                reason == BlockReason.Focus -> "$name is blocked"
+                site != null -> "$site is a bad site"
                 else -> "${app.label} is a bad app"
             }
             Text(title, fontSize = 24.sp, textAlign = TextAlign.Center, color = A2.OnSurface)
@@ -179,7 +192,8 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
             val body = when {
                 !stillBlocked -> "Your focus session has ended."
                 reason == BlockReason.Focus ->
-                    "Focus runs until ${formatClock(focus.focusUntil)}. Bad and N/A apps are blocked until then." +
+                    "Focus runs until ${formatClock(focus.focusUntil)}. " +
+                        (if (site != null) "Bad and N/A sites" else "Bad and N/A apps") + " are blocked until then." +
                         if (TagStore.get(context).all().isNotEmpty()) " Tap one of your NFC tags to end early." else ""
                 i == null -> "You've reached today's limit for bad apps."
                 else -> "You've had ${formatDuration(i.badToday)} of bad apps today, over your " +
@@ -189,7 +203,8 @@ private fun BlockedScreen(pkg: String, reason: BlockReason, onHome: () -> Unit, 
 
             if (i != null && stillBlocked) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("${formatDuration(i.appToday)} today", A2.Bad)
+                    // Time is only known per app, so a blocked site shows no time of its own.
+                    if (site == null) Chip("${formatDuration(i.appToday)} today", A2.Bad)
                     if (i.attemptsToday > 0) Chip("${ordinal(i.attemptsToday)} try today", A2.Outline, A2.OnSurface)
                 }
             }

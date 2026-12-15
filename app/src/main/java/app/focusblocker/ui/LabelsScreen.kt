@@ -50,6 +50,7 @@ import app.focusblocker.data.allowsLabel
 import app.focusblocker.data.allowsLimit
 import app.focusblocker.data.Label
 import app.focusblocker.data.LabelRepository
+import app.focusblocker.data.SiteStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -78,6 +79,9 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
     var appLabels by remember { mutableStateOf(labels.appLabels()) }
     var limitMs by remember { mutableLongStateOf(labels.badLimitMs) }
     var pickingLimit by remember { mutableStateOf(false) }
+    val siteStore = remember { SiteStore(context) }
+    var siteLabels by remember { mutableStateOf(siteStore.all()) }
+    var addingSite by remember { mutableStateOf(false) }
 
     // Strict mode: during focus, or once today's limit is used up, changes can only make
     // blocking stricter. Checked again every 15 s and after every change.
@@ -170,6 +174,31 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
                 )
             }
         }
+        siteItems(
+            sites = siteLabels,
+            allowed = { from, to -> lock.allowsLabel(from, to) },
+            onPick = { site, from, to ->
+                if (!currentLock().allowsLabel(from, to)) {
+                    lockedMessage()
+                } else {
+                    siteStore.set(site, to)
+                    siteLabels = siteStore.all()
+                    changed()
+                }
+            },
+            // Removing a site makes it Good again, so strict mode treats it the same way.
+            onRemove = { site, label ->
+                if (!currentLock().allowsLabel(label, Label.Good)) {
+                    lockedMessage()
+                } else {
+                    siteStore.remove(site)
+                    siteLabels = siteStore.all()
+                    changed()
+                }
+            },
+            onAdd = { addingSite = true },
+            onLocked = lockedMessage,
+        )
         item { SectionTitle("Apps (overrides the category)", Modifier.padding(top = 4.dp)) }
         val list = apps
         if (list == null) {
@@ -209,6 +238,20 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
                 )
             }
         }
+    }
+
+    if (addingSite) {
+        AddSiteDialog(
+            existing = siteLabels.keys,
+            // Adding is always allowed: an unlisted site is Good, so any label is as strict or stricter.
+            onAdd = { site, label ->
+                siteStore.set(site, label)
+                siteLabels = siteStore.all()
+                changed()
+                addingSite = false
+            },
+            onDismiss = { addingSite = false },
+        )
     }
 
     if (pickingLimit) {
@@ -314,8 +357,8 @@ private fun StrictCard(lock: StrictLock, focusUntil: Long) {
         )
         Text(
             (if (lock == StrictLock.Focus) "A focus session is running" else "You've used today's limit for bad apps") +
-                ", so you can only make things stricter: mark apps Bad or N/A, or lower the limit. " +
-                "Marking apps Good or raising the limit waits until then.",
+                , so you can only make things stricter: mark apps or sites Bad or N/A, add sites, or lower the limit. " +
+                "Marking them Good, removing sites or raising the limit waits until then.",
             fontSize = 13.sp,
             lineHeight = 18.sp,
             color = A2.OnBadContainer,
