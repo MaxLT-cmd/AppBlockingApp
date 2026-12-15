@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only listens for "a new window came to the front". It does not read screen content. -->
+<!--
+    Listens for "a new window came to the front" (to block whole apps), and for screen changes
+    and scrolling so Instagram Reels can be spotted. Window content is needed only for Reels:
+    the app looks up a few Instagram view ids (block/reels/InstagramIds.kt) and never reads text.
+    flagReportViewIds makes those ids visible to the service.
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="false"
     android:description="@string/accessibility_description"
     android:notificationTimeout="100" />
