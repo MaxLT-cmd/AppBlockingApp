@@ -321,6 +321,13 @@ private fun ActiveFocus(focus: FocusStore, now: Long, blockedCount: Int?) {
         text = "Anything you marked Good works as normal.",
         background = A2.GoodContainer,
     )
+    InfoCard(
+        icon = Icons.Filled.Lock,
+        iconColor = A2.Primary,
+        title = "Strict mode is on",
+        text = "Until focus ends, labels and the daily limit can only get stricter: you can mark more apps Bad, but not Good.",
+        background = A2.Card,
+    )
 }
 
 /** During focus: how to end early. Tags can't be added or removed until the session ends. */

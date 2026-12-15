@@ -1,6 +1,7 @@
 package app.focusblocker.ui
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,10 +42,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.focusblocker.block.BlockPolicy
 import app.focusblocker.data.Category
+import app.focusblocker.data.FocusStore
+import app.focusblocker.data.StrictLock
+import app.focusblocker.data.allowsLabel
+import app.focusblocker.data.allowsLimit
 import app.focusblocker.data.Label
 import app.focusblocker.data.LabelRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val limitChoices = listOf(15, 30, 45, 60, 90, 120, 180).map { it * 60_000L }
@@ -71,6 +79,30 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
     var limitMs by remember { mutableLongStateOf(labels.badLimitMs) }
     var pickingLimit by remember { mutableStateOf(false) }
 
+    // Strict mode: during focus, or once today's limit is used up, changes can only make
+    // blocking stricter. Checked again every 15 s and after every change.
+    val focus = remember { FocusStore.get(context) }
+    val policy = remember { BlockPolicy(context) }
+    var changes by remember { mutableIntStateOf(0) }
+    val lock by produceState(if (focus.isFocusActive()) StrictLock.Focus else StrictLock.None, changes) {
+        while (true) {
+            value = withContext(Dispatchers.IO) {
+                StrictLock.of(focus.isFocusActive(), policy.badTimeToday(), labels.badLimitMs)
+            }
+            delay(15_000)
+        }
+    }
+    // Focus is cheap to check, so check it at the moment of the tap too.
+    fun currentLock(): StrictLock = if (focus.isFocusActive()) StrictLock.Focus else lock
+    val lockedMessage = {
+        val why = if (currentLock() == StrictLock.Focus) "until focus ends" else "until midnight"
+        Toast.makeText(context, "Strict mode: you can only make things stricter $why", Toast.LENGTH_SHORT).show()
+    }
+    val changed = {
+        changes++
+        onChanged()
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
@@ -84,6 +116,9 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
                 lineHeight = 20.sp,
                 color = A2.OnSurfaceVariant,
             )
+        }
+        if (lock.locked) {
+            item { StrictCard(lock, focus.focusUntil) }
         }
         item {
             Row(
@@ -118,13 +153,20 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text(cat.display, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                val current = categoryLabels[cat] ?: Label.Good
                 LabelPicker(
-                    selected = categoryLabels[cat] ?: Label.Good,
+                    selected = current,
                     onPick = { l ->
-                        labels.setCategoryLabel(cat, l)
-                        categoryLabels = labels.categoryLabels()
-                        onChanged()
+                        if (!currentLock().allowsLabel(current, l)) {
+                            lockedMessage()
+                        } else {
+                            labels.setCategoryLabel(cat, l)
+                            categoryLabels = labels.categoryLabels()
+                            changed()
+                        }
                     },
+                    allowed = { lock.allowsLabel(current, it) },
+                    onLocked = lockedMessage,
                 )
             }
         }
@@ -136,21 +178,34 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
             items(list, key = { it.pkg }) { app ->
                 val own = appLabels[app.pkg]
                 val fromCategory = app.category?.let { categoryLabels[it] } ?: Label.Good
+                val effective = own ?: fromCategory
                 AppLabelRow(
                     app = app,
                     own = own,
-                    effective = own ?: fromCategory,
+                    effective = effective,
                     onPick = { l ->
-                        // Picking what the category already says just follows the category.
-                        labels.setAppLabel(app.pkg, if (own == null && l == fromCategory) null else l)
-                        appLabels = labels.appLabels()
-                        onChanged()
+                        if (!currentLock().allowsLabel(effective, l)) {
+                            lockedMessage()
+                        } else {
+                            // Picking what the category already says just follows the category.
+                            labels.setAppLabel(app.pkg, if (own == null && l == fromCategory) null else l)
+                            appLabels = labels.appLabels()
+                            changed()
+                        }
                     },
+                    // Going back to the category's label is only allowed if it is at least as strict.
+                    canReset = own != null && lock.allowsLabel(own, fromCategory),
                     onReset = {
-                        labels.setAppLabel(app.pkg, null)
-                        appLabels = labels.appLabels()
-                        onChanged()
+                        if (own != null && !currentLock().allowsLabel(own, fromCategory)) {
+                            lockedMessage()
+                        } else {
+                            labels.setAppLabel(app.pkg, null)
+                            appLabels = labels.appLabels()
+                            changed()
+                        }
                     },
+                    allowed = { lock.allowsLabel(effective, it) },
+                    onLocked = lockedMessage,
                 )
             }
         }
@@ -162,22 +217,35 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
             title = { Text("Daily limit for bad apps") },
             text = {
                 Column {
+                    if (lock.locked) {
+                        Text(
+                            "Strict mode is on, so the limit can only go down for now.",
+                            fontSize = 14.sp,
+                            color = A2.OnSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
                     limitChoices.forEach { ms ->
+                        val ok = lock.allowsLimit(limitMs, ms)
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .selectable(selected = ms == limitMs, role = Role.RadioButton) {
-                                    labels.badLimitMs = ms
-                                    limitMs = ms
+                                .selectable(selected = ms == limitMs, enabled = ok, role = Role.RadioButton) {
+                                    if (!currentLock().allowsLimit(limitMs, ms)) {
+                                        lockedMessage()
+                                    } else {
+                                        labels.badLimitMs = ms
+                                        limitMs = ms
+                                        changed()
+                                    }
                                     pickingLimit = false
-                                    onChanged()
                                 },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = ms == limitMs, onClick = null)
+                            RadioButton(selected = ms == limitMs, onClick = null, enabled = ok)
                             Spacer(Modifier.width(12.dp))
-                            Text(formatDuration(ms))
+                            Text(formatDuration(ms), color = if (ok) A2.OnSurface else A2.Outline)
                         }
                     }
                 }
@@ -189,7 +257,16 @@ fun LabelsScreen(labels: LabelRepository, onChanged: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun AppLabelRow(app: AppEntry, own: Label?, effective: Label, onPick: (Label) -> Unit, onReset: () -> Unit) {
+private fun AppLabelRow(
+    app: AppEntry,
+    own: Label?,
+    effective: Label,
+    onPick: (Label) -> Unit,
+    canReset: Boolean,
+    onReset: () -> Unit,
+    allowed: (Label) -> Boolean,
+    onLocked: () -> Unit,
+) {
     val info = rememberAppInfo(app.pkg)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -199,7 +276,9 @@ private fun AppLabelRow(app: AppEntry, own: Label?, effective: Label, onPick: (L
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(app.name, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (own != null) {
+            if (own != null && !canReset) {
+                Text("Own choice", fontSize = 12.sp, color = A2.OnSurfaceVariant)
+            } else if (own != null) {
                 Text(
                     "Own choice · Reset",
                     fontSize = 12.sp,
@@ -212,6 +291,34 @@ private fun AppLabelRow(app: AppEntry, own: Label?, effective: Label, onPick: (L
         }
         Spacer(Modifier.width(8.dp))
         // Choices that only follow the category are shown a little faded.
-        LabelPicker(selected = effective, onPick = onPick, dimmed = own == null)
+        LabelPicker(selected = effective, onPick = onPick, dimmed = own == null, allowed = allowed, onLocked = onLocked)
+    }
+}
+
+/** Explains strict mode at the top of the Good/bad tab while it is on. */
+@Composable
+private fun StrictCard(lock: StrictLock, focusUntil: Long) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(A2.BadContainer)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            if (lock == StrictLock.Focus) "Strict mode until ${formatClock(focusUntil)}" else "Strict mode until midnight",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = A2.OnBadContainer,
+        )
+        Text(
+            (if (lock == StrictLock.Focus) "A focus session is running" else "You've used today's limit for bad apps") +
+                ", so you can only make things stricter: mark apps Bad or N/A, or lower the limit. " +
+                "Marking apps Good or raising the limit waits until then.",
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = A2.OnBadContainer,
+        )
     }
 }
