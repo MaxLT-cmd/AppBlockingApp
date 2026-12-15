@@ -27,3 +27,19 @@ fun longDayName(day: LocalDate, today: LocalDate): String = when (day) {
     else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) +
         ", " + day.dayOfMonth + " " + day.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
 }
+
+/** Epoch ms -> a short clock time such as "11:45", in the phone's own style. */
+fun formatClock(epochMs: Long): String =
+    java.time.Instant.ofEpochMilli(epochMs)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toLocalTime()
+        .format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+
+/** 754_000 ms -> "12:34"; over an hour -> "1:02:03". */
+fun formatCountdown(ms: Long): String {
+    val s = (ms.coerceAtLeast(0) + 999) / 1000
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}

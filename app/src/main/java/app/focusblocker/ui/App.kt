@@ -3,6 +3,7 @@ package app.focusblocker.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -22,7 +23,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.focusblocker.data.LabelRepository
 import app.focusblocker.data.UsageRepository
 
-private enum class Tab(val title: String) { Usage("Usage"), Labels("Good/bad") }
+private enum class Tab(val title: String) { Usage("Usage"), Focus("Focus"), Labels("Good/bad") }
 
 /** Top level: shows setup until Usage access is granted, then the main tabs. */
 @Composable
@@ -57,7 +58,11 @@ fun App() {
                         onClick = { tab = i },
                         icon = {
                             Icon(
-                                if (t == Tab.Usage) Icons.Outlined.DateRange else Icons.Outlined.ThumbUp,
+                                when (t) {
+                                    Tab.Usage -> Icons.Outlined.DateRange
+                                    Tab.Focus -> Icons.Outlined.Lock
+                                    Tab.Labels -> Icons.Outlined.ThumbUp
+                                },
                                 contentDescription = null,
                             )
                         },
@@ -71,6 +76,12 @@ fun App() {
         when (Tab.entries[tab]) {
             Tab.Usage -> UsageScreen(
                 usage = usage,
+                labels = labels,
+                refreshKey = resumeCount * 1000 + labelsVersion,
+                onEditLabels = { tab = Tab.Labels.ordinal },
+                modifier = Modifier.padding(padding),
+            )
+            Tab.Focus -> FocusScreen(
                 labels = labels,
                 refreshKey = resumeCount * 1000 + labelsVersion,
                 onEditLabels = { tab = Tab.Labels.ordinal },

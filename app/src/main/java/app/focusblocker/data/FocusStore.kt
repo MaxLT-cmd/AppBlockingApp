@@ -1,0 +1,61 @@
+package app.focusblocker.data
+
+import android.content.Context
+import java.time.LocalDate
+
+/**
+ * Focus sessions and a count of blocked attempts. Kept in the app's
+ * private settings on the phone, so they survive the app or the phone restarting.
+ */
+class FocusStore private constructor(context: Context) {
+
+    companion object {
+        @Volatile private var instance: FocusStore? = null
+
+        fun get(context: Context): FocusStore =
+            instance ?: synchronized(this) {
+                instance ?: FocusStore(context.applicationContext).also { instance = it }
+            }
+    }
+
+    private val prefs = context.getSharedPreferences("focus", Context.MODE_PRIVATE)
+
+    /** When the current (or last) focus session started, in epoch ms. */
+    val focusStart: Long get() = prefs.getLong("focus_start", 0L)
+
+    /**
+     * Focus blocks apps until this time, in epoch ms. 0 or a past time means no session.
+     * There is deliberately no way to end a session early (an NFC tag will, in stage 4).
+     */
+    val focusUntil: Long get() = prefs.getLong("focus_until", 0L)
+
+    fun isFocusActive(now: Long = System.currentTimeMillis()): Boolean = now < focusUntil
+
+    fun startFocus(until: Long, now: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putLong("focus_start", now)
+            .putLong("focus_until", until)
+            .putInt("session_attempts", 0)
+            .apply()
+    }
+
+    // ---- Attempts ---------------------------------------------------------------------
+
+    /** Counts one blocked attempt. */
+    fun countAttempt() {
+        val today = LocalDate.now().toString()
+        val todayCount = if (prefs.getString("attempts_day", null) == today) prefs.getInt("attempts_today", 0) else 0
+        prefs.edit()
+            .putString("attempts_day", today)
+            .putInt("attempts_today", todayCount + 1)
+            .putInt("session_attempts", prefs.getInt("session_attempts", 0) + (if (isFocusActive()) 1 else 0))
+            .apply()
+    }
+
+    /** Blocked attempts today, across all apps. */
+    fun attemptsToday(): Int =
+        if (prefs.getString("attempts_day", null) == LocalDate.now().toString()) prefs.getInt("attempts_today", 0) else 0
+
+    /** Blocked attempts during the current focus session. */
+    fun sessionAttempts(): Int = prefs.getInt("session_attempts", 0)
+}

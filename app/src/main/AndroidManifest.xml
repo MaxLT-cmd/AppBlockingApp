@@ -19,6 +19,7 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <application
+        android:name=".FocusBlockerApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -36,5 +37,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The "this app is blocked" screen. Its own task, kept out of the recent apps list. -->
+        <activity
+            android:name=".block.BlockedActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.focusblocker.blocked" />
+
+        <!--
+            Notices which app comes to the front so blocked apps can be covered.
+            Switched on by the user in Settings > Accessibility. Only Android can connect to it.
+        -->
+        <service
+            android:name=".block.BlockerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
     </application>
 </manifest>
