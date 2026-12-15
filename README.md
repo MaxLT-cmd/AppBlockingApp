@@ -10,8 +10,8 @@ Focus Blocker is a personal Android app that blocks distracting apps and website
 
 | Stage | What it does | Status |
 | --- | --- | --- |
-| 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built, being tested |
-| 2. Blocking | During a focus session, Bad and N/A apps are blocked; Good apps stay open. Every app starts as Good, so background apps are never blocked by mistake | Not started |
+| 1. Usage graphs | Screen time per app, a 7-day chart split into red (bad) and green (good) time, a card that turns red over your daily bad-app limit, and a Good/bad tab to label apps and categories | Built |
+| 2. Blocking | A Focus tab to "block until" a time: Bad and N/A apps are blocked, Good apps stay open. Outside focus, Bad apps are blocked once you pass your daily limit. A red blocked screen covers the app. Emergency unlock: wait 15 minutes, then focus ends and the limit is off for the rest of the day. Screen-time history is also saved in the background, so it keeps growing without opening the app | Built, being tested |
 | 3. In-app content blocking | Blocks Instagram Reels but keeps the rest of Instagram usable: the Accessibility service spots the Reels screen and sends you back. A setting picks when: Always, Only during focus, or Off. Other feeds (e.g. YouTube Shorts) can follow. Instagram updates may occasionally break detection | Not started, top priority after stage 2 |
 | 4. NFC focus sessions | Tap the tag, pick "block until" a time, and the session runs until then; only another tap of the tag ends it early | Not started |
 | 5. Strict mode | Blocks the app's own settings and Accessibility settings during a session; 15-minute emergency unlock if the tag is lost | Not started |
@@ -33,7 +33,7 @@ The full plan is in the [planning doc](https://claude.ai/artifact/UZJ1mLwfLmr6ph
 | NFC tag tap | NFC intent filter reading a `focus://` link on the tag |
 | Storage | SQLite database in the app's private storage, excluded from backups |
 
-Built with Kotlin and Jetpack Compose. Target phone: Pixel 10. Look: "A2" (light teal Material 3, red for bad time, green for good time), from the [design mockups](https://claude.ai/artifact/JGgesTtUNx6neqV2SdoDAC).
+Built with Kotlin and Jetpack Compose. Target phone: Pixel 6 on Android 16. Look: "A2" (light teal Material 3, red for bad time, green for good time), from the [design mockups](https://claude.ai/artifact/JGgesTtUNx6neqV2SdoDAC).
 
 ## Install on your phone (Windows)
 
@@ -53,7 +53,7 @@ To update the app later, pull the latest code (**Git > Pull**) and press **Run**
 Notes:
 - If Windows doesn't see the phone, install the [Google USB Driver](https://developer.android.com/studio/run/win-usb) from Android Studio's SDK Manager.
 - Google Play Protect may warn about an unknown app the first time. Tap **Install anyway**.
-- From stage 2, Android greys out Accessibility for apps it didn't install from a store. Fix: **Settings > Apps > Focus Blocker > ⋮ menu > Allow restricted settings**.
+- Blocking needs Accessibility switched on: the Focus tab has a button that opens the setting. If Focus Blocker is greyed out there, Android is treating it as an app from outside a store. Fix: **Settings > Apps > Focus Blocker > ⋮ menu > Allow restricted settings**, then try again.
 
 ### Alternative: install the APK that GitHub builds
 
@@ -68,6 +68,11 @@ app/src/main/java/app/focusblocker/
     data/UsageReader.kt                  reads screen time from Android
     data/UsageStore.kt                   saves daily totals on the phone
     data/UsageRepository.kt              combines the two
+    data/FocusStore.kt                   focus sessions, emergency unlock, attempt counts
+    block/BlockPolicy.kt                 decides whether an app is blocked right now
+    block/BlockerService.kt              Accessibility service that spots blocked apps
+    block/BlockedActivity.kt             the red "blocked" screen
+    work/UsageSaveWorker.kt              saves screen-time history in the background
     ui/                                  screens, chart and theme
 .github/workflows/build.yml              builds the app and checks it stays offline
 ```
@@ -85,10 +90,10 @@ Decided (2026-12-11):
 Still open:
 
 
-- [ ] **Daily limits:** do you want per-app daily time limits outside focus sessions, like StayFree's usage limits? If so, which apps and how long?
+- [ ] **Daily limits:** stage 2 blocks Bad apps once all Bad apps together pass the daily limit (default 1h 30m). Do you also want limits for single apps, like StayFree's usage limits?
 - [ ] **Websites:** which sites to block, and do you use any browser other than Chrome?
 - [ ] **Editing rules mid-session:** should the block list be locked during a session? (Recommended: yes, or strict mode is easy to undo.)
-- [ ] **Emergency unlock:** allow it any number of times, or only once a day?
+- [ ] **Emergency unlock:** stage 2 allows it any number of times, each with a 15-minute wait. Keep that, or only once a day?
 - [ ] **Do Not Disturb:** should starting a focus session also silence notifications?
 - [ ] **Tag placement:** one tag (e.g. on your desk, away from where you sit), or more than one? (Max has a 30-pack of NTAG215 stickers.)
 - [ ] **History:** keep screen-time history forever, or delete it after a set time (e.g. 1 year)?
